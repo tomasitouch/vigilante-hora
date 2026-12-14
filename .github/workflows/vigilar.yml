@@ -1,7 +1,10 @@
 name: Vigilar hora
+# Cada ronda revisa la pagina cada 2 minutos durante 25 minutos y, al terminar,
+# deja lanzada la ronda siguiente. El horario de abajo es solo un respaldo que
+# vuelve a arrancar la cadena si alguna ronda se corta.
 on:
   schedule:
-    - cron: "*/5 * * * *"
+    - cron: "17 * * * *"
   workflow_dispatch:
     inputs:
       prueba:
@@ -17,14 +20,15 @@ concurrency:
   cancel-in-progress: false
 permissions:
   contents: read
+  actions: write
 jobs:
   revisar:
     runs-on: ubuntu-latest
-    timeout-minutes: 4
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
-      - name: Revisar la pagina
-        run: python3 vigilar.py --nube
+      - name: Revisar la pagina cada 2 minutos
+        run: python3 -u vigilar.py --nube
         env:
           HORA_URL: ${{ secrets.HORA_URL }}
           HORA_RUT: ${{ secrets.HORA_RUT }}
@@ -32,3 +36,14 @@ jobs:
           HORA_TRAMITE: ${{ vars.HORA_TRAMITE }}
           HORA_PRUEBA: ${{ inputs.prueba }}
           HORA_CONEXION: ${{ inputs.conexion }}
+          HORA_MINUTOS: "25"
+      - name: Dejar lanzada la ronda siguiente
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          en_cola=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow vigilar.yml --limit 20 --json status --jq '[.[] | select(.status != "completed" and .status != "in_progress")] | length')
+          if [ "$en_cola" -eq 0 ]; then
+            gh workflow run vigilar.yml --repo "$GITHUB_REPOSITORY" --ref main || echo "no se pudo lanzar la siguiente ronda"
+          else
+            echo "ya hay una ronda en cola"
+          fi

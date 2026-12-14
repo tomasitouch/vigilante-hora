@@ -515,13 +515,26 @@ def nube():
     if os.environ.get("HORA_PRUEBA", "").strip() == "1":
         ok = avisar_telefono(cfg, "Prueba: el vigilante en la nube quedó conectado a este teléfono.")
         print("aviso de prueba:", "enviado" if ok else "NO se pudo enviar")
-    estado, detalle = revisar(cfg)
-    print("estado:", estado, "|", detalle if estado == "caida" else "")
-    if estado == "avisar":
-        ok = avisar_telefono(cfg, "Puede haber horas para la licencia. Entra YA a la página.")
-        print("aviso al telefono:", "enviado" if ok else "NO se pudo enviar")
-        return 0 if ok else 1
-    return 0
+    # HORA_MINUTOS = cuanto dura la ronda; revisa cada 2 minutos hasta que se acaba.
+    # Sin esa variable hace una sola revision.
+    fin = time.time() + float(os.environ.get("HORA_MINUTOS", "0") or 0) * 60
+    seguidas = 0
+    while True:
+        try:
+            estado, detalle = revisar(cfg)
+        except Exception as e:
+            estado, detalle = "caida", "error inesperado: " + motivo(e)
+        print(time.strftime("%H:%M:%S"), "estado:", estado, "|", detalle if estado == "caida" else "", flush=True)
+        if estado == "avisar":
+            if seguidas % 3 == 0:  # avisa al cambiar y luego cada ~6 minutos mientras siga asi
+                ok = avisar_telefono(cfg, "Puede haber horas para la licencia. Entra YA a la página.")
+                print("aviso al telefono:", "enviado" if ok else "NO se pudo enviar", flush=True)
+            seguidas += 1
+        else:
+            seguidas = 0
+        if time.time() + 120 > fin:
+            return 0
+        time.sleep(120)
 
 
 def main():
