@@ -1,0 +1,34 @@
+name: Vigilar hora
+on:
+  # schedule:
+  #   - cron: "*/5 * * * *"
+  workflow_dispatch:
+    inputs:
+      prueba:
+        description: "Escribe 1 para mandar un aviso de prueba al telefono"
+        required: false
+        default: ""
+      conexion:
+        description: "Escribe 1 para solo comprobar que el sitio responde"
+        required: false
+        default: ""
+concurrency:
+  group: vigilar
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  revisar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - name: Revisar la pagina
+        run: python3 vigilar.py --nube
+        env:
+          HORA_URL: ${{ secrets.HORA_URL }}
+          HORA_RUT: ${{ secrets.HORA_RUT }}
+          HORA_NTFY: ${{ secrets.HORA_NTFY }}
+          HORA_TRAMITE: ${{ vars.HORA_TRAMITE }}
+          HORA_PRUEBA: ${{ inputs.prueba }}
+          HORA_CONEXION: ${{ inputs.conexion }}
